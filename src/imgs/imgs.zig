@@ -11,13 +11,14 @@ const buffs = @import("../buffs.zig");
 const gm = @import("../graphics_context.zig");
 const GraphicsContext = gm.GraphicsContext;
 
-const root = @import("root.zig");
+const baked = @import("baked.zig");
 const memory = @import("../memory.zig");
-pub const demo_tex_size = root.demo_tex_r;
-// Checkboard texture spawned in memory
-pub const demo_tex_rgb = root.demo_tex_rgb;
-// Just red
-pub const demo_tex_r = root.demo_tex_r;
+
+pub const tex_r = baked.demo_tex_r;
+pub const tex_rgb = baked.demo_tex_rgb;
+pub const tex_focus_frame = baked.focus_frame_tex;
+// Tex size
+pub const demo_tex_size = baked.demo_tex_r;
 
 pub const ImgaAllocator = memory.ImgaAllocator;
 pub fn imgMemTypeInfer(gc: *const GraphicsContext, flags: vk.MemoryPropertyFlags) !u32 {
@@ -249,6 +250,7 @@ pub const VkImage = struct {
 
     const ESamplerMode = enum(u8) {
         nearest = 0,
+        nearest_norep,
         font,
         default,
     };
@@ -257,15 +259,20 @@ pub const VkImage = struct {
         const props = gc.inst_api.getPhysicalDeviceProperties(gc.phy_dev);
         const filter = switch (mode) {
             .nearest => vk.Filter.nearest,
+            .nearest_norep => vk.Filter.nearest,
             .font => vk.Filter.linear,
             .default => vk.Filter.linear,
+        };
+        const addres_mode = switch (mode) {
+            .nearest, .font, .default => vk.SamplerAddressMode.repeat,
+            .nearest_norep => vk.SamplerAddressMode.clamp_to_edge,
         };
         const sample_create_info: vk.SamplerCreateInfo = .{
             .mag_filter = filter,
             .min_filter = filter,
-            .address_mode_u = .repeat,
-            .address_mode_v = .repeat,
-            .address_mode_w = .repeat,
+            .address_mode_u = addres_mode,
+            .address_mode_v = addres_mode,
+            .address_mode_w = addres_mode,
             .anisotropy_enable = .false, // TODO: temprly disabled
             .max_anisotropy = props.limits.max_sampler_anisotropy,
             .border_color = .int_opaque_black,

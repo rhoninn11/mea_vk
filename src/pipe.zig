@@ -39,7 +39,8 @@ fn shaderStages(modules: [slot_len]vk.ShaderModule) [slot_len]PSSCI {
 pub const EBrush = enum(u8) {
     triangle,
     sprite,
-    dsprite,
+    sprite_depth,
+    sprite_alpha,
     fontsdf,
 };
 
@@ -73,13 +74,15 @@ pub const Moduler = struct {
         const src: [slot_len]EmbedSpirv = switch (brush) {
             .triangle => .{ vert_triangle[0..], frag_triangle[0..] },
             .sprite => .{ vert_sprite[0..], frag_sprite[0..] },
-            .dsprite => .{ vert_sprite[0..], frag_sprite[0..] },
+            .sprite_depth => .{ vert_sprite[0..], frag_sprite[0..] },
+            .sprite_alpha => .{ vert_sprite[0..], frag_sprite[0..] },
             .fontsdf => .{ vert_sdf[0..], frag_sdf[0..] },
         };
         const depth_test = switch (brush) {
             .triangle => true,
             .sprite => false,
-            .dsprite => true,
+            .sprite_depth => true,
+            .sprite_alpha => false,
             .fontsdf => false,
         };
 
@@ -110,7 +113,7 @@ fn blending(brush: EBrush) vk.PipelineColorBlendAttachmentState {
         .a = true,
     };
     const blend_config = switch (brush) {
-        .triangle, .sprite, .dsprite => vk.PipelineColorBlendAttachmentState{
+        .triangle, .sprite, .sprite_depth => vk.PipelineColorBlendAttachmentState{
             .color_write_mask = color_components,
             .blend_enable = .false,
 
@@ -122,7 +125,7 @@ fn blending(brush: EBrush) vk.PipelineColorBlendAttachmentState {
             .src_alpha_blend_factor = .one,
             .dst_alpha_blend_factor = .zero,
         },
-        .fontsdf => vk.PipelineColorBlendAttachmentState{
+        .fontsdf, .sprite_alpha => vk.PipelineColorBlendAttachmentState{
             .color_write_mask = color_components,
             .blend_enable = .true,
 

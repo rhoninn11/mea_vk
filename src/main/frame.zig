@@ -187,7 +187,7 @@ pub fn recordFrame(
             }
 
             {
-                hl_cmds.use(.dsprite);
+                hl_cmds.use(.sprite_depth);
                 const okpush = gm.PushConstant.Blob{
                     .model = @bitCast(m.matTrans(.{ 0, -6, 0 })),
                     .inst_base = state.ok_group.base,
@@ -234,10 +234,11 @@ pub fn recordFrame(
                 hl_cmds.nuggedBy(&scan_push);
                 hl_cmds.drawInsances(.quad, 1); // scann shaded
 
-                // scan_push.tex_base = 2;
-                // scan_push.mode = 2; //sprite mode
-                // hl_cmds.nuggedBy(&scan_push);
-                // hl_cmds.drawInsances(.quad, 1); // scann layers
+                hl_cmds.use(.sprite_alpha); // no depth
+                scan_push.tex_base = 3;
+                scan_push.mode = 1; //just draw texture mode
+                hl_cmds.nuggedBy(&scan_push);
+                hl_cmds.drawInsances(.quad, 1); // scann layers
             }
 
             {

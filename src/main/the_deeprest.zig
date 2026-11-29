@@ -3,22 +3,24 @@ const std = @import("std");
 const fonts = @import("../fonts.zig");
 const files = @import("../files.zig");
 const host = @import("../host.zig");
-const addons = @import("../addons.zig");
 
-const math = @import("../math.zig");
+const m = @import("../math.zig");
+const phys = @import("../phys.zig");
 const mathdebug = @import("../math_debug.zig");
 
+const sdlh = @import("../sdlh.zig");
 const swch = @import("../swapchain.zig");
 const gm = @import("../graphics_context.zig");
 const descriptors = @import("../dset.zig");
 const pipe = @import("../pipe.zig");
+
 const vertex = @import("../vertex.zig");
 const oklab = @import("../oklab.zig");
 const map = @import("../map.zig");
 const refils = @import("../refills.zig");
 const devui = @import("../devui.zig");
 const input = @import("../input.zig");
-const types = @import("../types.zig");
+const debug = @import("../debug.zig");
 
 const imgs = @import("../imgs/imgs.zig");
 const proto = @import("../proto/proto.zig");
@@ -27,6 +29,9 @@ const proto = @import("../proto/proto.zig");
 
 const utils_s = @import("../shaders/utils.zig");
 const types_s = @import("../shaders/types.zig");
+const utils = @import("../utils.zig");
+const types = @import("../types.zig");
+const addons = @import("../addons.zig");
 
 //local
 const frame = @import("frame.zig");
@@ -257,10 +262,11 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     };
     {
         // TEXMAP: 0 - 3 few, mostly test textures
-        const basic_tex_set: [3]anyerror!imgs.VkImage = .{
-            imgs.vulkanTexture(&tex_info, g64, &imgs.demo_tex_rgb, .default),
-            imgs.vulkanTexture(&tex_info, g64, &imgs.demo_tex_r, .default),
+        const basic_tex_set: [4]anyerror!imgs.VkImage = .{
+            imgs.vulkanTexture(&tex_info, g64, &imgs.tex_rgb, .default),
+            imgs.vulkanTexture(&tex_info, g64, &imgs.tex_r, .default),
             imgs.vulkanTexture(&tex_info, looking_lyr.grid, looking_lyr.pix, .nearest),
+            imgs.vulkanTexture(&tex_info, g64, &imgs.tex_focus_frame, .nearest),
         };
         const basic_idx = 0;
         inline for (0.., basic_tex_set) |i, risky_rgba| {
@@ -360,35 +366,27 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     const s_interval = std.time.us_per_s;
     timeline1.arm(s_interval * 0.5);
 
-    const utils = @import("../utils.zig");
-    const u = utils;
-    var freefly: u.Freeflyer = .def;
+    var freefly: utils.Freeflyer = .def;
     _ = &freefly;
-    var orbital: u.Orbiter = .default;
+    var orbital: utils.Orbiter = .default;
     orbital.inertia.phx = .default;
 
-    const phys = @import("../phys.zig");
-    const m = math;
     const IVec3 = phys.InertiaPack(m.vec3);
     var inertia = IVec3.Inertia.init(.{ orbital.phi_raw, 0, 0 });
     inertia.phx = .default;
 
-    const debug = @import("../debug.zig");
-    const d = debug;
-    var dbgmonit = d.DbgMonitor{};
+    var dbgmonit = debug.DbgMonitor{};
 
     //state
     var ok_phi: f32 = 0;
     var glyph_phi: f32 = 0;
     var tracker_phi: f32 = 0;
     var font_x_phi: f32 = 0;
-    var ok_slider: u.Slider = .initMid(0, OK_SWEEP - 1);
+    var ok_slider: utils.Slider = .initMid(0, OK_SWEEP - 1);
 
-    const sdlhost = @import("../sdlh.zig");
-    const sdlh = sdlhost;
-    sdlh.wheel.up = .{ .a = &ok_slider, .f = u.Slider.incX5 };
-    sdlh.wheel.down = .{ .a = &ok_slider, .f = u.Slider.decX5 };
-    var smooth_scale: u.Smooth = .{};
+    sdlh.wheel.up = .{ .a = &ok_slider, .f = utils.Slider.incX5 };
+    sdlh.wheel.down = .{ .a = &ok_slider, .f = utils.Slider.decX5 };
+    var smooth_scale: utils.Smooth = .{};
 
     var last_mouse_pos: m.ivec2 = .{ 0, 0 };
     var panner = proto.GlassPan.init(&glass);
@@ -482,7 +480,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
         navig.update(&glass, scann_scale);
         try navig.log(&screan_text);
 
-        const dbg_data = d.DbgMonitor.DbgVals{
+        const dbg_data = debug.DbgMonitor.DbgVals{
             .phi = orbital.p.phi,
             .inst_num = state.layer_group.num,
             .observer_pos = orbital.pos(),

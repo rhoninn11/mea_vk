@@ -69,35 +69,22 @@ void main() {
     Instance m_inst = _storage.arr[inst_idx];
     float time = _ubo.data.temporal.x;
     vv_limit = sin(time) * 0.1;
-
-    if (_pc.data.mode == 1) { // what im dooing here?
-        
-        float scale = 48;
-        vec3 char_scale = vec3(m_inst.offset_4d.xy, 1);
-        vec3 char_offset = vec3(m_inst.offset_4d.zw, 0);
-        // char_offset = vec3(0);
-        vec4 delta = vec4(m_inst.offset_2d.x, m_inst.offset_2d.y, 0, 0);
-        vec4 base = vec4((a_pos*char_scale + char_offset)*scale, 1);
-        
-        gl_Position = mvp.proj * mvp.view * _pc.data.model * (base + delta);
-        // v_tex_idx = _pc.data.tex_base + floatBitsToUint(m_inst.other_offsets.x);
-        v_uv = (a_color.xy*m_inst.new_usage.zw) + m_inst.new_usage.xy;
-        v_tex_idx = _pc.data.tex_base;
-
-    }else if (
+    
+    if (
+        _pc.data.mode == 1 || //focus frame at now
         _pc.data.mode == 2 || //sprites
         _pc.data.mode == 4 || //raw as sdf
         _pc.data.mode == 5 // layer markers
         ) {
         vec4 base = vec4(a_pos, 1);
         mat4 model = _pc.data.model;
-        // vv_limit = model[3][0];
-        // model[3][0] = 0;
+
         gl_Position = mvp.proj * mvp.view * _pc.data.model * base;
+
         v_tex_idx = _pc.data.tex_base;
         vec2 s = _pc.data.scale2D.xy;
         v_uv = a_color.xy * s + _pc.data.point2D;
-    }else {
+    } else { //ok slices
         // per instance transform matrix
         vec3 front = m_inst.new_usage.xyz;
         vec3 up = m_inst.depth_ctrl.xyz;

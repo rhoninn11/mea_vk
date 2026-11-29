@@ -34,7 +34,7 @@ const InstanceProxy = vk.InstanceProxy;
 const Device = vk.DeviceProxy;
 
 pub const DrawInfo = struct {
-    pipeline: [4]vk.Pipeline,
+    pipeline: [5]vk.Pipeline,
     pipeline_layout: vk.PipelineLayout,
     models: *const v.VertRepo,
     uniform_dsets: std.ArrayList(vk.DescriptorSet),
@@ -45,8 +45,9 @@ pub const DrawInfo = struct {
         return switch (brush) {
             .triangle => self.pipeline[0],
             .sprite => self.pipeline[1],
-            .dsprite => self.pipeline[2],
-            .fontsdf => self.pipeline[3],
+            .sprite_depth => self.pipeline[2],
+            .sprite_alpha => self.pipeline[3],
+            .fontsdf => self.pipeline[4],
         };
     }
 };

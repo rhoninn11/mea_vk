@@ -40,6 +40,28 @@ pub const demo_tex_r = blk: {
     break :blk lut;
 };
 
+pub const focus_frame_tex = blk: {
+    const spot_num = m_img_side * m_img_side;
+    var lut: [spot_num * pixel_size]u8 = undefined;
+    const border_color: [pixel_size]u8 = .{ 0, 0, 0, 128 };
+    const infill_color: [pixel_size]u8 = .{ 255, 255, 255, 0 };
+
+    @setEvalBranchQuota(spot_num * 2);
+    for (0..m_img_side) |yy| {
+        for (0..m_img_side) |x| {
+            const at = pixel_size * (yy * m_img_side + x);
+            const on_x_border: bool = (x == 0 or x == (m_img_side - 1));
+            const on_y_border: bool = (yy == 0 or yy == (m_img_side - 1));
+            if (on_x_border or on_y_border) {
+                @memcpy(lut[at .. at + 4], &border_color);
+            } else {
+                @memcpy(lut[at .. at + 4], &infill_color);
+            }
+        }
+    }
+    break :blk lut;
+};
+
 pub const pixel_size = 4;
 pub const field_x_side = 16;
 pub const field_y_side = 4;

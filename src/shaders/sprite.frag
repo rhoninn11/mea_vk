@@ -34,7 +34,9 @@ void main() {
     float treshold_val = 0.5 + vv_limit;
     float treshold_scale = 1.0/(1.0-treshold_val);
 
-    if (_pc.data.mode == 4) { 
+    if (_pc.data.mode == 1) {
+        f_color = tex_color;
+    } else if (_pc.data.mode == 4) { 
         // tresholding on raw data
         if (tex_color.r < treshold_val) {
             discard;
