@@ -9,6 +9,7 @@ const sht = @import("shaders/types.zig");
 const m = @import("math.zig");
 const utils = @import("utils.zig");
 const time = @import("time.zig");
+const proto = @import("proto/proto.zig");
 
 const Allocator = std.mem.Allocator;
 
@@ -228,6 +229,30 @@ pub const Navig = struct {
         .uv_map = UVMap{},
         .cursor_tex = 0,
     };
+
+    pub fn update(self: *Navig, glass: *const proto.LookingGlass, scale_s: m.vec2) void {
+        const xoff, const yoff = glass.frac();
+        const scann_xoff = switch (xoff + scale_s[0] > 1) {
+            true => 1.0 - scale_s[0],
+            false => xoff,
+        };
+        const scann_yoff = switch (yoff + scale_s[1] > 1) {
+            true => 1.0 - scale_s[1],
+            false => yoff,
+        };
+
+        self.uv_map = UVMap{
+            .mult = scale_s,
+            .offset = .{ scann_xoff, scann_yoff },
+        };
+    }
+
+    pub fn log(self: *const Navig, consol: *Consolet) !void {
+        try consol.print("UV *  : {d:.2} {d:.2}\n", //
+            .{ self.uv_map.mult[0], self.uv_map.mult[1] });
+        try consol.print("UV +- : {d:.2} {d:.2}\n", //
+            .{ self.uv_map.offset[0], self.uv_map.offset[1] });
+    }
 };
 
 pub fn graphView(fast_phi: f32) t.Ray {
@@ -332,4 +357,24 @@ test "panning motion" {
     const dist = m.len3(m.stack(pan.getDelta().delta, 0));
     std.debug.print("dist is: {d}\n", .{dist});
     try std.testing.expect(dist < 0.001);
+}
+
+pub const Consolet = NConsolet(4096);
+fn NConsolet(n: u16) type {
+    return struct {
+        const Self = @This();
+        pub const char_len = n;
+        textal: std.mem.Allocator,
+        buffer: std.ArrayList(u8),
+
+        pub fn init(src: std.mem.Allocator) !Self {
+            var self: Self = undefined;
+            self.textal = src;
+            self.buffer = try .initCapacity(self.textal, char_len);
+            return self;
+        }
+        pub fn print(self: *Self, comptime fmt: []const u8, args: anytype) !void {
+            try self.buffer.print(self.textal, fmt, args); //young blit space
+        }
+    };
 }

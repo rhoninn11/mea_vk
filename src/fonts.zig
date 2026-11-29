@@ -168,7 +168,7 @@ pub const Alphabet = struct {
     const ascii_chars: []const u8 = //
         "abcdefghijklmnopqrstuvwxyz" ++ //
         "ABCDEFGHIJKLMNOPQRSTUVWXYZ" ++ //
-        " _.,;:|0123456789()<>{}[]+-?\"!";
+        " _.,;:|0123456789()<>{}[]+-*?\"!";
 
     const CharLocMap = std.AutoHashMap(u8, u16);
     char_map: CharLocMap,
@@ -470,7 +470,7 @@ pub const Alphabet = struct {
             }
 
             const tid = self.char_map.get(letter) orelse {
-                std.debug.print("missing {d} letter\n", .{letter});
+                std.debug.print("!!! Aplhabet is missing: {d} ascii char\n", .{letter});
                 return error.charMissing;
             };
             const gly_sz = self.char_sz_arr[tid];

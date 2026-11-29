@@ -90,8 +90,6 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     std.debug.print("+++ are we here\n", .{});
     var glass = proto.LookingGlass.init2(&manyBsl, grid, 0);
 
-    var looking_vol = try glass.sampleVolData(access.gpa);
-    defer looking_vol.deinit(access.gpa);
     var looking_lyr = try glass.sampleLayers(access.gpa);
     defer looking_lyr.deinit(access.gpa);
 
@@ -100,7 +98,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     const sht = types_s;
 
     var navig = a.Navig.default;
-    navig.scann_sz = looking_vol.size;
+    navig.scann_sz = looking_lyr.size;
     navig.scann_aspect = navig.aspectScale();
 
     //vk related
@@ -259,10 +257,9 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     };
     {
         // TEXMAP: 0 - 3 few, mostly test textures
-        const basic_tex_set: [4]anyerror!imgs.VkImage = .{
+        const basic_tex_set: [3]anyerror!imgs.VkImage = .{
             imgs.vulkanTexture(&tex_info, g64, &imgs.demo_tex_rgb, .default),
             imgs.vulkanTexture(&tex_info, g64, &imgs.demo_tex_r, .default),
-            imgs.vulkanTexture(&tex_info, looking_vol.grid, looking_vol.pix, .nearest), // can be removed
             imgs.vulkanTexture(&tex_info, looking_lyr.grid, looking_lyr.pix, .nearest),
         };
         const basic_idx = 0;
@@ -398,33 +395,16 @@ pub fn theDeepest(access: host.EasyAcces) !void {
 
     // main loop
     const text_sz_base: fonts.TextSz = .{};
-    const screen_info_size = 2048;
+    const screen_info_size = a.Consolet.char_len;
     var text_scratch: [screen_info_size]u8 = undefined;
     var layer_select_window: bool = true;
     var slider_val: c_int = 15;
 
-    const FrameConsole = struct {
-        const Self = @This();
-        const char_len = 2048;
-        textal: std.mem.Allocator,
-        buffer: std.ArrayList(u8),
-
-        fn init(src: std.mem.Allocator) !Self {
-            var self: Self = undefined;
-            self.textal = src;
-            self.buffer = try .initCapacity(self.textal, char_len);
-            return self;
-        }
-        fn print(self: *Self, comptime fmt: []const u8, args: anytype) !void {
-            try self.buffer.print(self.textal, fmt, args); //young blit space
-        }
-    };
-
     while (!window.shoudClose()) {
         errdefer std.debug.print("!?! problem in main loop\n", .{});
         var fca: std.heap.FixedBufferAllocator = .init(text_scratch[0..]);
-        var console: FrameConsole = try .init(fca.allocator());
-        try console.print("\n\n", .{}); //young blit space
+        var screan_text: a.Consolet = try .init(fca.allocator());
+        try screan_text.print("\n\n", .{}); //young blit space
 
         access.sdlh.pollEvents();
         const win_sz = try access.sdlh.winExtent();
@@ -436,8 +416,9 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             continue;
         }
 
-        devui.newFrame();
         blk: {
+            devui.newFrame();
+            defer state.img_draw_data = devui.finalizeFrame();
             _ = devui.beginWindow("layer selection window", &layer_select_window, 0);
             devui.text("Scan slices selection:");
             _ = devui.intSlider("slide", &slider_val, 0, proto.ManyLayers.TEST_LIMIT - 1);
@@ -452,7 +433,6 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             try to_update[0].texPrep(tex_prepers, glass_g, monopix);
             try to_update[1].texPrep(tex_prepers, glass_g, borderpix);
         }
-        state.img_draw_data = devui.finalizeFrame();
 
         var coords: a.Coords = .init(win_sz_v2);
         const ptr_loc = sdlh.peekPointer();
@@ -485,7 +465,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
                 const refresh_cond = glass.update(&input.glass_input, td);
                 if (refresh_cond) state.alt_shader = false;
                 panner.update(&input.pan_input, last_mouse_pos);
-                try console.print("+++ mouse x {d}, mouse y {d}\n", .{ last_mouse_pos[0], last_mouse_pos[1] });
+                try screan_text.print("+++ mouse x {d}, mouse y {d}\n", .{ last_mouse_pos[0], last_mouse_pos[1] });
             },
             .omni => {
                 freefly.update(td, &input.glass_input);
@@ -499,27 +479,8 @@ pub fn theDeepest(access: host.EasyAcces) !void {
         const zoom_scale = smooth_scale.out() * 0.95 + 0.05;
         const scann_scale = m.splat2d(zoom_scale) * m.vec2{ 1, shu.gridAspect(glass.img_sz) };
 
-        navig.uv_map = blk: {
-            const xoff, const yoff = glass.frac();
-            const scann_xoff = switch (xoff + scann_scale[0] > 1) {
-                true => 1.0 - scann_scale[0],
-                false => xoff,
-            };
-            const scann_yoff = switch (yoff + scann_scale[1] > 1) {
-                true => 1.0 - scann_scale[1],
-                false => yoff,
-            };
-
-            break :blk a.UVMap{
-                .mult = scann_scale,
-                .offset = .{ scann_xoff, scann_yoff },
-            };
-        };
-
-        try console.print("mult: {d:.2} {d:.2}\n", //
-            .{ navig.uv_map.mult[0], navig.uv_map.mult[1] });
-        try console.print("off : {d:.2} {d:.2}\n", //
-            .{ navig.uv_map.offset[0], navig.uv_map.offset[1] });
+        navig.update(&glass, scann_scale);
+        try navig.log(&screan_text);
 
         const dbg_data = d.DbgMonitor.DbgVals{
             .phi = orbital.p.phi,
@@ -559,7 +520,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
         }
 
         const px, const py = glass.pos;
-        try console.print("looking_glass pos x:{d:>6}|y:{d:>6}\n", .{ px, py });
+        try screan_text.print("looking_glass pos x:{d:>6}|y:{d:>6}\n", .{ px, py });
         // try dyn_text.print(txta, "blit info x:{d:>6.2}|y:{d:>6.2}\n", .{ blit_x.w, blit_x.h });
 
         {
@@ -569,7 +530,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             var writer = std.Io.Writer.fixed(&line);
             try mdbg.basicV3(ppos, &writer);
             try writer.flush();
-            try console.print("{s}\n", .{writer.buffered()});
+            try screan_text.print("{s}\n", .{writer.buffered()});
         }
 
         const hit = coords.hit();
@@ -579,7 +540,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             last_mouse_pos = shu.asScaledIvec2(glass.img_sz, scale_frac);
 
             const pd = panner.delta;
-            try console.print("{s:<16} | x:{d:>6} y:{d:>6}\n", .{ "pan delta", pd[0], pd[1] });
+            try screan_text.print("{s:<16} | x:{d:>6} y:{d:>6}\n", .{ "pan delta", pd[0], pd[1] });
             // try dyn_text.print(txta, "{s:<16} | x:{d:>6.2} y:{d:>6.2}\n", .{ "cursor at", x, y });
         } else {
             _ = input.sample_tirg.fired();
@@ -619,7 +580,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             // text content selection
             const dyna_dyna_text = switch (dbgmonit.enabled) {
                 true => dbg_write.buffered(),
-                false => console.buffer.items,
+                false => screan_text.buffer.items,
             };
             try fonts.TextBlitter //
                 .init(&abc, &state, text_sz_base)

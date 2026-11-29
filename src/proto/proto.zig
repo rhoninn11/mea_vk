@@ -508,17 +508,17 @@ pub const LookingGlass = struct {
         const inferno = try oklab.sampleInfernoAlt(gpa, &sample_sz);
         defer gpa.free(inferno);
 
-        const isz = self.img_sz;
+        const sz_g = self.img_sz;
         var sample = LookingOk{
-            .grid = isz,
-            .size = .{ isz.w, isz.h },
-            .pix = try gpa.alloc(u8, isz.total * @sizeOf(u32)),
+            .grid = sz_g,
+            .size = shu.asVec2(sz_g),
+            .pix = try gpa.alloc(u8, sz_g.total * @sizeOf(u32)),
         };
         errdefer sample.deinit(sample);
 
-        for (0..isz.h) |yy| {
-            for (0..isz.w) |x| {
-                const pix_idx = yy * isz.w + x;
+        for (0..sz_g.h) |yy| {
+            for (0..sz_g.w) |x| {
+                const pix_idx = yy * sz_g.w + x;
                 const pix_mem = pix_idx * 4;
                 const inferno_idx = self.hdrVal(pix_idx) >> 6; // to match sample_sz
                 const inferne_mem = inferno_idx * 4;
