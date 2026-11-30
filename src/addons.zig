@@ -183,7 +183,7 @@ pub const Coords = struct {
 
 pub const UVMap = struct {
     offset: m.vec2 = m.v2Zero(),
-    mult: m.vec2 = m.v2Zero(),
+    mult: m.vec2 = m.v2One(),
 };
 
 pub const Navig = struct {
@@ -194,6 +194,7 @@ pub const Navig = struct {
     scann_aspect: m.vec2 = undefined,
 
     uv_map: UVMap,
+    uv_focus: UVMap = .{},
 
     cursor_tex: u16,
     pub fn aspectScale(self: *const Navig) m.vec2 {
@@ -230,20 +231,20 @@ pub const Navig = struct {
         .cursor_tex = 0,
     };
 
-    pub fn update(self: *Navig, glass: *const proto.LookingGlass, scale_s: m.vec2) void {
-        const xoff, const yoff = glass.frac();
-        const scann_xoff = switch (xoff + scale_s[0] > 1) {
-            true => 1.0 - scale_s[0],
-            false => xoff,
-        };
-        const scann_yoff = switch (yoff + scale_s[1] > 1) {
-            true => 1.0 - scale_s[1],
-            false => yoff,
-        };
+    pub fn update(self: *Navig, glass: *const proto.LookingGlass, zoom_scale: f32) void {
+        const pos_norm = glass.frac();
+        const covr = glass.zoomAspectR(zoom_scale);
 
+        var pos: m.vec2 = undefined;
+        inline for (0..2) |i| {
+            pos[i] = switch (pos_norm[i] + covr[i] > 1) {
+                true => 1.0 - covr[i],
+                false => pos_norm[i],
+            };
+        }
         self.uv_map = UVMap{
-            .mult = scale_s,
-            .offset = .{ scann_xoff, scann_yoff },
+            .mult = covr,
+            .offset = pos,
         };
     }
 

@@ -220,9 +220,8 @@ pub fn recordFrame(
                 const scann_mat = state.nav.scanPlacement();
                 var scan_push = gm.PushConstant.Blob{
                     .model = @bitCast(scann_mat),
-                    .scale2D = state.nav.uv_map.mult,
-                    .point2D = state.nav.uv_map.offset,
                 };
+                scan_push.fromUv(state.nav.uv_map);
 
                 scan_push.tex_base = 5;
                 scan_push.mode = 4; // sdf mode
@@ -235,8 +234,16 @@ pub fn recordFrame(
                 hl_cmds.drawInsances(.quad, 1); // scann shaded
 
                 hl_cmds.use(.sprite_alpha); // no depth
+                const uv_quad_full = addons.UVMap{};
+                scan_push.fromUv(uv_quad_full);
+
                 scan_push.tex_base = 3;
                 scan_push.mode = 1; //just draw texture mode
+                hl_cmds.nuggedBy(&scan_push);
+                hl_cmds.drawInsances(.quad, 1); // scann layers
+
+                const uv_focus = state.nav.uv_focus;
+                scan_push.fromUv(uv_focus);
                 hl_cmds.nuggedBy(&scan_push);
                 hl_cmds.drawInsances(.quad, 1); // scann layers
             }

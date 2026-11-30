@@ -20,6 +20,12 @@ pub const Axis = enum(i8) {
             else => .none,
         };
     }
+    pub fn fromInt(i: i16) Axis {
+        var movemnt: Axis = .none;
+        if (i > 0) movemnt = .positive;
+        if (i < 0) movemnt = .negative;
+        return movemnt;
+    }
 };
 
 const MoveErrs = error{

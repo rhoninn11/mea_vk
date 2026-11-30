@@ -392,6 +392,7 @@ pub const GraphicsContext = struct {
 };
 
 // up to 128 bytes of cheep control data
+const addons = @import("addons.zig");
 pub const PushConstant = struct {
     pub const Blob = struct {
         model: [16]f32 = @bitCast(m.matIden()),
@@ -402,6 +403,11 @@ pub const PushConstant = struct {
         point2D: [2]f32 = @splat(0),
         scale2D: [2]f32 = @splat(1),
         _not_used: [8]u32 = @splat(0),
+
+        pub fn fromUv(self: *Blob, map: addons.UVMap) void {
+            self.point2D = map.offset;
+            self.scale2D = map.mult;
+        }
     };
 
     pub fn Ranges() []const vk.PushConstantRange {
@@ -417,7 +423,6 @@ pub const PushConstant = struct {
             },
         }};
     }
-    pub fn PushConstantCmd() void {}
 };
 
 fn checkLayerSupport(vk_lib_wrap: *const BaseWrapper, alloc: Allocator, layers_2_check: []const [*:0]const u8) !bool {

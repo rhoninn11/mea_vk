@@ -249,34 +249,25 @@ pub const GlassPan = struct {
 
         self.panner.update(input_active, scann_pos);
         const pan = self.panner.getDelta();
-
         if (!pan.active) {
             self.delta = .{ 0, 0 };
             return;
         }
 
-        self.applyDeltaToGlass(pan.delta);
-    }
+        const move_delta: m.ivec2 = pan.delta - self.delta;
+        defer self.delta = pan.delta;
 
-    fn applyDeltaToGlass(self: *GlassPan, delta: m.ivec2) void {
-        const move_delta: [xy]i16 = delta - self.delta;
-        defer self.delta = delta;
-
-        for (0..xy) |ax| {
-            const ax_delta = move_delta[ax];
-            var movemnt: motion.Axis = .none;
-            if (ax_delta > 0) movemnt = .positive;
-            if (ax_delta < 0) movemnt = .negative;
-
-            movemnt = movemnt.invese(); //for panning
-            for (0..@abs(ax_delta)) |_|
-                _ = self.glass.sliders[ax].drive(movemnt);
+        inline for (0..2) |ax| { //XY
+            const delta_ax = move_delta[ax];
+            const move = motion.Axis.fromInt(delta_ax).invese();
+            for (0..@abs(delta_ax)) |_|
+                _ = self.glass.sliders[ax].drive(move);
         }
     }
 };
 
 pub const LookingGlass = struct {
-    pos: @Vector(2, i32),
+    pos: m.i32vec2,
     sliders: [2]utils.Slider,
     win_sz: sht.GridSize,
 
@@ -299,7 +290,6 @@ pub const LookingGlass = struct {
         std.debug.assert(from.layer_data.info.?.img_type == meagen.ImgType.MONO);
 
         const src = &from.raw_data.info.?;
-        std.debug.print("++++ we are in looking glass\n", .{});
 
         var self = LookingGlass{
             .pos = .{ 0, 0 },
@@ -355,10 +345,12 @@ pub const LookingGlass = struct {
     }
 
     pub fn frac(self: *const LookingGlass) m.vec2 {
-        return .{
-            m.floaty(self.pos[m.X]) / m.floaty(self.img_sz.w),
-            m.floaty(self.pos[m.Y]) / m.floaty(self.img_sz.h),
-        };
+        return m.asfVec2(self.pos) / shu.asVec2(self.img_sz);
+    }
+
+    pub fn zoomAspectR(self: *const LookingGlass, zoom_scale: f32) m.vec2 {
+        const aspect = m.vec2{ 1, shu.gridAspect(self.img_sz) };
+        return aspect * m.splat2d(zoom_scale);
     }
 
     const LookingSpot = struct { x: u16, y: u16 };

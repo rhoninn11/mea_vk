@@ -475,9 +475,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
 
         const shu = utils_s;
         const zoom_scale = smooth_scale.out() * 0.95 + 0.05;
-        const scann_scale = m.splat2d(zoom_scale) * m.vec2{ 1, shu.gridAspect(glass.img_sz) };
-
-        navig.update(&glass, scann_scale);
+        navig.update(&glass, zoom_scale);
         try navig.log(&screan_text);
 
         const dbg_data = debug.DbgMonitor.DbgVals{

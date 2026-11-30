@@ -10,6 +10,7 @@ pub const vec4 = @Vector(4, f32);
 pub const pixRgba = @Vector(4, u8);
 pub const uvec2 = @Vector(2, u16);
 pub const ivec2 = @Vector(2, i16);
+pub const i32vec2 = @Vector(2, i32);
 
 const glsl_alignment = 16;
 // glsl mat4 alignment is 16B
@@ -156,6 +157,10 @@ pub inline fn lerp1(a: f32, b: f32, frac: f32) f32 {
 
 pub inline fn lerp3(a: vec3, b: vec3, frac: f32) vec3 {
     return a * frac + b * (1 - frac);
+}
+
+pub inline fn asfVec2(a: i32vec2) vec2 {
+    return .{ floaty(a[0]), floaty(a[1]) };
 }
 
 pub fn cross(a: vec3, b: vec3) vec3 {
