@@ -237,7 +237,7 @@ pub fn recordFrame(
                 const uv_quad_full = addons.UVMap{};
                 scan_push.fromUv(uv_quad_full);
 
-                scan_push.tex_base = 3;
+                scan_push.tex_base = 1;
                 scan_push.mode = 1; //just draw texture mode
                 hl_cmds.nuggedBy(&scan_push);
                 hl_cmds.drawInsances(.quad, 1); // scann layers

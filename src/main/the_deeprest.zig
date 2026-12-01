@@ -57,9 +57,9 @@ fn loadManyForm(access: host.EasyAcces, prefix: []const u8) !proto.ManyLayers {
         try files.ensureExists(io, prefix);
     }
 
-    return proto.LoadMany(io, gpa, prefix) catch |err| blk: {
+    return proto.loadMany(io, gpa, prefix) catch |err| blk: {
         if (err == proto.cases.justRestart) {
-            break :blk try proto.LoadMany(io, gpa, prefix);
+            break :blk try proto.loadMany(io, gpa, prefix);
         }
         return error.manyLayersFailed;
     };
@@ -95,35 +95,25 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     std.debug.print("+++ are we here\n", .{});
     var glass = proto.LookingGlass.init2(&manyBsl, grid, 0);
 
-    var looking_lyr = try glass.sampleLayers(access.gpa);
-    defer looking_lyr.deinit(access.gpa);
-
-    // ^ without addons
-    const a = addons;
-    const sht = types_s;
-
-    var navig = a.Navig.default;
-    navig.scann_sz = looking_lyr.size;
-    navig.scann_aspect = navig.aspectScale();
-
-    //vk related
-    var inflight_num: u8 = undefined;
-
+    var navig = glass.getNavig();
     const gpa = access.gpa;
     const gc = access.gm;
     var window = access.sdlh;
 
-    var resolution_extent = try window.winExtent();
-
+    // ^ without addons
     // SWAPCHAIN ZONE
+    const a = addons;
+    const sht = types_s;
     const swap = swch;
     const swap_ctx: swap.SwapchainContext = .{
         .gc = access.gm,
         .imga = access.imga,
     };
 
+    var inflight_num: u8 = undefined;
+    var resolution_extent = try window.winExtent();
     var swapchain = try swap.Swapchain.init(&swap_ctx, gpa, resolution_extent);
-    defer swapchain.deinit() catch std.debug.print("... well swapchaing deinit failed\n", .{});
+    defer swapchain.deinit() catch std.debug.print("... well swag chain deinit failed\n", .{});
 
     inflight_num = @intCast(swapchain.swap_images.len);
     std.debug.print("+++ Serial frames {}\n", .{inflight_num});
@@ -262,11 +252,10 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     };
     {
         // TEXMAP: 0 - 3 few, mostly test textures
-        const basic_tex_set: [4]anyerror!imgs.VkImage = .{
+        const basic_tex_set: [3]anyerror!imgs.VkImage = .{
             imgs.vulkanTexture(&tex_info, g64, &imgs.tex_rgb, .default),
-            imgs.vulkanTexture(&tex_info, g64, &imgs.tex_r, .default),
-            imgs.vulkanTexture(&tex_info, looking_lyr.grid, looking_lyr.pix, .nearest),
             imgs.vulkanTexture(&tex_info, g64, &imgs.tex_focus_frame, .nearest),
+            imgs.vulkanTexture(&tex_info, g64, &imgs.tex_r, .default),
         };
         const basic_idx = 0;
         inline for (0.., basic_tex_set) |i, risky_rgba| {

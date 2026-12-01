@@ -14,218 +14,22 @@ const files = @import("../files.zig");
 const oklab = @import("../oklab.zig");
 const img = @import("../imgs/imgs.zig");
 
-const Errorset = error{
-    constrained,
-};
-
-pub inline fn info(g: sht.GridSize, t: meagen.ImgType) meagen.ImgInfo {
-    return meagen.ImgInfo{
-        .width = g.w,
-        .height = g.h,
-        .img_type = t,
-    };
-}
-
-pub fn spawnMonoImg(alloc: std.mem.Allocator, g: sht.GridSize) !meagen.Image {
-    var rng = try utils.DefaultRng();
-    var pixels = try alloc.alloc(u8, g.total);
-
-    for (0..g.h) |y| {
-        for (0..g.w) |xx| {
-            const gdx = shu.gridI(g, xx, y);
-            const randval = rng.int(u8);
-            pixels[gdx] = randval;
-        }
-    }
-    return meagen.Image{
-        .info = info(g, meagen.ImgType.MONO),
-        .pixels = pixels,
-    };
-}
-
 pub const uHdr = extern union {
     byte: [2]u8,
     hdr: u16,
 };
 
-pub fn monoZeroLike(gpa: std.mem.Allocator, like: *const meagen.Image) !meagen.Image {
-    var header = like.info.?;
-    const bytes = header.height * header.width;
-    header.img_type = .MONO;
-
-    const pix = try gpa.alloc(u8, bytes);
-    @memset(pix, 0);
-
-    return meagen.Image{
-        .info = header,
-        .pixels = pix,
-    };
-}
-
 inline fn imgType(_img: meagen.Image) meagen.ImgType {
     return _img.info.?.img_type;
 }
 
-pub const DualImageData = struct {
-    raw_data: meagen.Image,
-    layer_data: meagen.Image,
-
-    pub fn initDummy(gpa: std.mem.Allocator) !DualImageData {
-        var raw_synth = try synth.xyTrygHdr(gpa, shu.xyGrid(256, 880), 1);
-        errdefer raw_synth.deinit(gpa);
-
-        return .{
-            .raw_data = raw_synth,
-            .layer_data = try synth.genLayers(gpa, &raw_synth.info.?),
-        };
-    }
-
-    pub fn initProto(io: std.Io, gpa: std.mem.Allocator, pbfr_files: []const []const u8) !DualImageData {
-        std.debug.assert(pbfr_files.len > 0);
-
-        const filepath = pbfr_files[0];
-        std.debug.print("reading {s} {d}\n", .{ filepath, pbfr_files.len });
-        var scann = try protoImgRead(io, gpa, filepath);
-        errdefer scann.deinit(gpa);
-
-        const fresh = DualImageData{
-            .raw_data = scann,
-            .layer_data = switch (pbfr_files.len) {
-                1 => try monoZeroLike(gpa, &scann),
-                2 => try protoImgRead(io, gpa, pbfr_files[1]),
-                else => unreachable,
-            },
-        };
-        const debug: bool = true;
-        if (debug) {
-            std.debug.print("raw: {s}, layers: {s}\n", //
-                .{
-                    @tagName(imgType(fresh.raw_data)),
-                    @tagName(imgType(fresh.layer_data)),
-                });
-        }
-
-        return fresh;
-    }
-
-    //
-
-    pub fn deinit(self: *DualImageData, gpa: std.mem.Allocator) void {
-        self.raw_data.deinit(gpa);
-        self.layer_data.deinit(gpa);
-    }
-};
-
-pub const ManyLayers = struct {
-    pub const TEST_LIMIT: u8 = 16;
-    layers: []DualImageData,
-    ziped: files.ZippedFiles,
-    current: u8,
-    count: u8,
-
-    fn init(io: std.Io, gpa: std.mem.Allocator, ziped: files.ZippedFiles) !ManyLayers {
-        const n = @min(ziped.file_sets.len, TEST_LIMIT);
-        const many = try gpa.alloc(DualImageData, n);
-        errdefer gpa.free(many);
-
-        var ready: u8 = 0;
-        errdefer for (0..ready) |i| many[i].deinit(gpa);
-
-        for (0..n) |i| {
-            many[i] = try DualImageData.initProto(io, gpa, ziped.file_sets[i]);
-            ready = @intCast(i);
-        }
-
-        return ManyLayers{
-            .layers = many,
-            .ziped = ziped,
-            .current = 0,
-            .count = @intCast(n),
-        };
-    }
-
-    pub fn deinit(self: *ManyLayers, gpa: std.mem.Allocator) void {
-        for (self.layers) |*layer| {
-            layer.deinit(gpa);
-        }
-        gpa.free(self.layers);
-        self.ziped.deinit(gpa);
-    }
-};
-
-fn imgToFile(io: std.Io, gpa: std.mem.Allocator, _img: meagen.Image, path: []const u8) !void {
-    var for_io_buffer: [4096]u8 = undefined;
-    const protfile = try std.Io.Dir.cwd().createFile(io, path, .{});
-    defer protfile.close(io);
-
-    var w = protfile.writer(io, &for_io_buffer);
-    const wio = &w.interface;
-
-    try _img.encode(wio, gpa);
-}
-
-pub const cases = error{
-    justRestart,
-};
 const synth = @import("synth.zig");
+const dual = @import("dual.zig");
 
-pub fn LoadMany(io: std.Io, gpa: std.mem.Allocator, prefix: []const u8) !ManyLayers {
-    var for_strings: [512]u8 = undefined;
-
-    // const zip = files.zipSearch(io, gpa, prefix, &.{".serdes"});
-    const zip = files.zipSearch(io, gpa, prefix, &.{ ".serdes", ".serdes.mono" });
-    var unzip = zip catch {
-        std.debug.print("!!! not even one found\n", .{});
-        const frame_num = ManyLayers.TEST_LIMIT;
-        const frame_size = shu.xyGrid(256, 880);
-
-        var frames: std.ArrayList(meagen.Image) = try .initCapacity(gpa, frame_num * 2);
-        defer frames.deinit(gpa);
-        defer for (frames.items) |*item| {
-            item.deinit(gpa);
-        };
-
-        for (0..frame_num) |i| {
-            const prog = m.progres(i, frame_num);
-
-            var _fba = std.heap.FixedBufferAllocator.init(for_strings[0..]);
-            const fba = _fba.allocator();
-            const basename = try std.fmt.allocPrint(fba, "frame_{d:0>4}.serdes", .{i});
-
-            const hdr_path = try std.fs.path.join(fba, &.{ prefix, basename });
-            const mono_path = try std.fmt.allocPrint(fba, "{s}{s}", .{ hdr_path, ".mono" });
-
-            // const hdr_img = try ridgesHdr(gpa, frame_size, 1);
-            const hdr_img = try synth.ridgesHdr(gpa, frame_size, prog);
-            // const mono_img = try ridgesMono(gpa, frame_size, 0);
-            const mono_img = try synth.ridgesMono(gpa, frame_size, prog);
-
-            try imgToFile(io, gpa, hdr_img, hdr_path);
-            try imgToFile(io, gpa, mono_img, mono_path);
-            try frames.append(gpa, hdr_img);
-            try frames.append(gpa, mono_img);
-
-            std.debug.print("+++ prog {d:.2} saved to {s}\n", //
-                .{ prog, mono_path });
-        }
-
-        return cases.justRestart;
-    };
-    errdefer unzip.deinit(gpa);
-    return try ManyLayers.init(io, gpa, unzip);
-}
-
-//write could have its own version also
-pub fn protoImgRead(io: std.Io, gpa: std.mem.Allocator, filepath: []const u8) !meagen.Image {
-    var read_buffer: [8096]u8 = undefined;
-
-    const cwd = std.Io.Dir.cwd();
-    const serdesfile = try cwd.openFile(io, filepath, .{});
-    defer serdesfile.close(io);
-
-    var rader = serdesfile.reader(io, &read_buffer);
-    return meagen.Image.decode(&rader.interface, gpa);
-}
+pub const cases = dual.cases;
+const DualDataImage = dual.DualImageData;
+pub const ManyLayers = dual.ManyLayers;
+pub const loadMany = dual.LoadMany;
 
 const xy = 2;
 pub const GlassPan = struct {
@@ -352,6 +156,13 @@ pub const LookingGlass = struct {
         const aspect = m.vec2{ 1, shu.gridAspect(self.img_sz) };
         return aspect * m.splat2d(zoom_scale);
     }
+    const Navig = addon.Navig;
+    pub fn getNavig(self: *const LookingGlass) Navig {
+        var navig = Navig.default;
+        navig.scann_sz = shu.asVec2(self.img_sz);
+        navig.scann_aspect = navig.aspectScale();
+        return navig;
+    }
 
     const LookingSpot = struct { x: u16, y: u16 };
 
@@ -408,8 +219,12 @@ pub const LookingGlass = struct {
         return bakeRidges(self, instances, false);
     }
 
-    // write ridge points as instance data for visualisation
-    pub fn bakeRidges(self: *LookingGlass, instances: [*]sht.PerInstance, enabled: bool) !void {
+    // ----- VK Instances -----
+    pub fn bakeRidges( // bakes highth map into instance data
+        self: *LookingGlass,
+        instances: [*]sht.PerInstance,
+        enabled: bool,
+    ) !void {
         const total = self.win_sz.total;
 
         std.debug.assert(total <= INST_LIM);
@@ -437,8 +252,7 @@ pub const LookingGlass = struct {
         @memcpy(instances, scratchpad);
     }
 
-    // write ridge points as instance data for visualisation
-    pub fn bakePeaks(
+    pub fn bakePeaks( // bakes peek representation into instance data
         self: *LookingGlass,
         instances: [*]sht.PerInstance,
         group: *types.InstGroup,
@@ -484,6 +298,7 @@ pub const LookingGlass = struct {
         }
         group.num = inst_idx;
     }
+    // ----- VK Instances -----
 
     // TODO: making some space
     const LookingOk = struct {
@@ -495,31 +310,6 @@ pub const LookingGlass = struct {
             gpa.free(self.pix);
         }
     };
-    pub fn sampleVolData(self: *const LookingGlass, gpa: std.mem.Allocator) !LookingOk {
-        const sample_sz = sht.shu.xyGrid(1024, 16);
-        const inferno = try oklab.sampleInfernoAlt(gpa, &sample_sz);
-        defer gpa.free(inferno);
-
-        const sz_g = self.img_sz;
-        var sample = LookingOk{
-            .grid = sz_g,
-            .size = shu.asVec2(sz_g),
-            .pix = try gpa.alloc(u8, sz_g.total * @sizeOf(u32)),
-        };
-        errdefer sample.deinit(sample);
-
-        for (0..sz_g.h) |yy| {
-            for (0..sz_g.w) |x| {
-                const pix_idx = yy * sz_g.w + x;
-                const pix_mem = pix_idx * 4;
-                const inferno_idx = self.hdrVal(pix_idx) >> 6; // to match sample_sz
-                const inferne_mem = inferno_idx * 4;
-                const inferno_rgba = inferno[inferne_mem .. inferne_mem + 4];
-                @memmove(sample.pix[pix_mem .. pix_mem + 4], inferno_rgba);
-            }
-        }
-        return sample;
-    }
 
     const colors: []const [4]u8 = &.{
         .{ 255, 0, 0, 255 },
@@ -576,7 +366,7 @@ pub const LookingGlass = struct {
 
         var sample = LookingOk{
             .grid = gsz,
-            .size = .{ m.floaty(gsz.w), m.floaty(gsz.h) },
+            .size = shu.asVec2(gsz),
             .pix = try gpa.alloc(u8, gsz.total * @sizeOf(u32)),
         };
         errdefer sample.deinit(sample);

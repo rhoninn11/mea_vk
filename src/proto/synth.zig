@@ -5,6 +5,7 @@ const sht = @import("../shaders/types.zig");
 const shu = @import("../shaders/utils.zig");
 const meagen = @import("../gen/meagen.pb.zig");
 const p = @import("proto.zig");
+const dual = @import("dual.zig");
 
 pub inline fn sawtooth(x: f32) f32 {
     const x_p = (x + std.math.tau * 0.25);
@@ -19,7 +20,7 @@ pub fn wave(phase: f32, frac: f32) f32 {
 }
 
 const uHdr = p.uHdr;
-const info = p.info;
+const info = dual.info;
 
 const ridge_freq = 0.2;
 pub fn ridgesHdr(alloc: std.mem.Allocator, g: sht.GridSize, frac: f32) !meagen.Image {
@@ -63,17 +64,31 @@ pub fn ridgesHdr(alloc: std.mem.Allocator, g: sht.GridSize, frac: f32) !meagen.I
 }
 
 pub fn ridgesMono(alloc: std.mem.Allocator, g: sht.GridSize, frac: f32) !meagen.Image {
-    var pixels = try alloc.alloc(u8, g.total * @sizeOf(u8));
+    const pixels = try alloc.alloc(u8, g.total * @sizeOf(u8));
     errdefer alloc.free(pixels);
     @memset(pixels, 0);
 
     const freq: f32 = ridge_freq;
+    try wrapped(pixels, g, frac, freq, 8.0, 1);
+    try wrapped(pixels, g, frac, freq * 2, 9.0, 2);
+    return meagen.Image{
+        .info = info(g, meagen.ImgType.MONO),
+        .pixels = pixels,
+    };
+}
 
+fn wrapped(
+    pixels: []u8,
+    g: sht.GridSize, //
+    frac: f32,
+    freq: f32,
+    offset: f32,
+    val: u8,
+) !void {
     const y_span = g.h;
     const x_span = g.w;
 
     const scaledown = 16.0;
-    const offset = 8;
     const max: f32 = 3;
 
     for (0..y_span) |yy| {
@@ -99,14 +114,9 @@ pub fn ridgesMono(alloc: std.mem.Allocator, g: sht.GridSize, frac: f32) !meagen.
         }
         if (max_dist > 0.1) { //some non zero
             const gdx = shu.gridI(g, max_x, yy);
-            pixels[gdx] = 1 + @as(u8, @intCast(yy % 2));
+            pixels[gdx] |= val;
         }
     }
-
-    return meagen.Image{
-        .info = info(g, meagen.ImgType.MONO),
-        .pixels = pixels,
-    };
 }
 
 pub fn xyTrygHdr(alloc: std.mem.Allocator, g: sht.GridSize, f_mult: f32) !meagen.Image {
