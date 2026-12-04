@@ -403,7 +403,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             continue;
         }
 
-        blk: {
+        layer_slider: {
             devui.newFrame();
             defer state.img_draw_data = devui.finalizeFrame();
             _ = devui.beginWindow("layer selection window", &layer_select_window, 0);
@@ -412,7 +412,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             devui.endWindow();
 
             const in_sync = glass.selectionRefresh(@intCast(slider_val));
-            if (in_sync) break :blk;
+            if (in_sync) break :layer_slider;
 
             const glass_g = glass.img_sz;
             const monopix = glass.scan_raw.pixels;

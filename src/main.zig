@@ -55,9 +55,9 @@ const host = @import("host.zig");
 
 const proto = @import("proto/proto.zig");
 const fonts = @import("fonts.zig");
-const _main = @import("main/the_deeprest.zig");
 pub const vk_portal = vk;
 
+const _main = @import("main/main.zig");
 pub fn main(init: std.process.Init) !void {
     const MAX_ARGS = 32;
     var opts = host.Opts{};
@@ -90,9 +90,8 @@ pub fn main(init: std.process.Init) !void {
 }
 
 fn deeper(access: host.EasyAcces) host.OnHostErrors!void {
-    const theDeepestFn = _main.theDeepest;
-    theDeepestFn(access) catch |err| {
-        std.debug.print("passenger error, converting to one of MainErrors src {}\n", .{err});
+    _main.theDeepest(access) catch |err| {
+        std.debug.print("!!! passenger error, converting to one of MainErrors src {s}\n", .{@errorName(err)});
         return host.OnHostErrors.passengerError;
     };
 }

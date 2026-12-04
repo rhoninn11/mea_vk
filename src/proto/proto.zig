@@ -22,6 +22,13 @@ pub const uHdr = extern union {
 inline fn imgType(_img: meagen.Image) meagen.ImgType {
     return _img.info.?.img_type;
 }
+inline fn imgAsVi2(_img: *const meagen.Image) [2]u32 {
+    const info = _img.info.?;
+    return .{
+        info.width,
+        info.height,
+    };
+}
 
 const synth = @import("synth.zig");
 const dual = @import("dual.zig");
@@ -117,6 +124,29 @@ pub const LookingGlass = struct {
         const selected = &self.layers.layers[idx];
         self.scan_raw = &selected.raw_data;
         self.scan_lyr = &selected.layer_data;
+
+        // TODO: calc paths
+        const target = self.scan_lyr;
+        calc_paths: {
+            const shape = imgAsVi2(target);
+            const main_ax: u8 = if (shape[0] > shape[1]) 0 else 1;
+            const alt_ax = (main_ax + 1) % 2;
+
+            const main_sz = shape[main_ax];
+            const alt_sz = shape[alt_ax];
+            // defer std.debug.print("+++ shape {d} x {d}\n", .{ main_sz, alt_sz });
+
+            for (0..main_sz) |aa| {
+                for (0..alt_sz) |b| {
+                    const at = aa * alt_ax + b;
+                    const val = target.pixels[at];
+                    _ = val;
+                }
+            }
+
+            break :calc_paths;
+        }
+
         return true;
     }
 
