@@ -77,6 +77,9 @@ pub const GlassPan = struct {
     }
 };
 
+const MaxTraceLen = 4096;
+const LayerTrace = [8][MaxTraceLen][2]u16;
+
 pub const LookingGlass = struct {
     pos: m.i32vec2,
     sliders: [2]utils.Slider,
@@ -88,6 +91,7 @@ pub const LookingGlass = struct {
     inverse: bool = false,
     layers: *const ManyLayers,
     prev_idx: u8 = 255,
+    trace: LayerTrace = @splat(@splat(@splat(0))),
 
     pub fn init2(from: *ManyLayers, g_sz: sht.GridSize, idx: u8) LookingGlass {
         _ = idx;
@@ -117,6 +121,7 @@ pub const LookingGlass = struct {
 
         return self;
     }
+
     pub fn selectionRefresh(self: *LookingGlass, idx: u8) bool {
         if (idx == self.prev_idx) return false;
         defer self.prev_idx = idx;
@@ -125,29 +130,54 @@ pub const LookingGlass = struct {
         self.scan_raw = &selected.raw_data;
         self.scan_lyr = &selected.layer_data;
 
-        // TODO: calc paths
         const target = self.scan_lyr;
-        calc_paths: {
-            const shape = imgAsVi2(target);
-            const main_ax: u8 = if (shape[0] > shape[1]) 0 else 1;
-            const alt_ax = (main_ax + 1) % 2;
-
-            const main_sz = shape[main_ax];
-            const alt_sz = shape[alt_ax];
-            // defer std.debug.print("+++ shape {d} x {d}\n", .{ main_sz, alt_sz });
-
-            for (0..main_sz) |aa| {
-                for (0..alt_sz) |b| {
-                    const at = aa * alt_ax + b;
-                    const val = target.pixels[at];
-                    _ = val;
-                }
-            }
-
-            break :calc_paths;
-        }
-
+        self.traceGrab(target, false);
+        // self.tracePrintCheck(target);
         return true;
+    }
+
+    fn traceGrab(self: *LookingGlass, target: *const meagen.Image, vebose: bool) void {
+        const shape = imgAsVi2(target);
+        defer std.debug.print("+++ shape {any}\n", .{shape});
+
+        const a_samples = shape[0];
+        const b_samples = shape[1];
+        std.debug.assert(b_samples < MaxTraceLen);
+        const masks: []const u8 = &.{ 0x01, 0x02, 0x04, 0x08 };
+
+        for (0..masks.len) |idx_trace| {
+            var present: u32 = 0;
+            defer if (present == b_samples and vebose)
+                std.debug.print("+++ full trace for layer: {d}\n", .{idx_trace});
+
+            for (0..b_samples) |bb| { // a-scan
+                var first = true;
+                var a_spot: u8 = 0;
+                for (0..a_samples) |a| {
+                    const mask = masks[idx_trace];
+                    const at = bb * a_samples + a;
+                    const val = target.pixels[at];
+                    if (val & mask == mask) {
+                        if (first) {
+                            first = false;
+                            present += 1;
+                            a_spot = @intCast(a);
+                            continue;
+                        }
+                    }
+                }
+                const coord: [2]u16 = .{ a_spot, @intCast(bb) };
+                self.trace[idx_trace][bb] = coord;
+            }
+        }
+    }
+
+    fn tracePrintCheck(self: *const LookingGlass, target: *const meagen.Image) void {
+        const shape = imgAsVi2(target);
+        for (0..shape[1]) |b| {
+            const cord = self.trace[0][b];
+            std.debug.print("+++  {d} - {d}\n", .{ cord[1], cord[0] });
+        }
     }
 
     inline fn limX(self: *const @This(), _img: *const meagen.Image) i32 {
