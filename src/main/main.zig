@@ -502,6 +502,11 @@ pub fn theDeepest(access: host.EasyAcces) !void {
                     .graphView => .omni,
                 };
             }
+
+            if (input.zero_trig.fired()) {
+                std.debug.print("+++ zeroing looking glass\n", .{});
+                glass.zero();
+            }
         }
 
         const px, const py = glass.pos;

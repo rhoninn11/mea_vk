@@ -52,14 +52,17 @@ pub const Slider = struct {
     pub fn decX5(self: *Self) void {
         for (0..5) |_| self.dec();
     }
+    pub fn boundMin(self: *Self) void {
+        self.curr = self.min;
+    }
 
-    pub fn drive(self: *Self, x_axis: motion.Axis) u16 {
+    pub fn drive(self: *Self, x_axis: motion.Axis) *Self {
         switch (x_axis) {
             motion.Axis.positive => self.inc(),
             motion.Axis.negative => self.dec(),
             else => {},
         }
-        return self.curr;
+        return self;
     }
 
     pub fn frac(self: *const Self) f32 {

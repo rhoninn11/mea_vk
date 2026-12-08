@@ -189,22 +189,24 @@ pub const LookingGlass = struct {
         return @as(i32, @intCast(src_size.height)) - @as(i32, @intCast(self.win_sz.h)) - 1;
     }
 
-    pub fn update(self: *LookingGlass, axes: *const input.HoldAxis, td: f32) bool {
-        const ax: [2]u8 = .{ m.X, m.Y };
-        const ax_val = axes.value();
+    pub fn zero(self: *LookingGlass) void {
+        for (&self.sliders) |*lim| lim.boundMin();
+        self.pos = @splat(0);
+    }
 
+    pub fn update(self: *LookingGlass, input_axes: *const input.HoldAxis, td: f32) bool {
         const px_speed: f32 = 400;
-        // const px_speed_boost: f32 = 800;
 
+        const signals = input_axes.value();
         const times = @max(1, m.uinty(px_speed * td));
 
+        var lims = &self.sliders;
         for (0..times) |_| {
-            inline for (ax) |slot| {
-                self.pos[slot] = self.sliders[slot].drive(ax_val[slot]);
-            }
+            self.pos[0] = lims[0].drive(signals[0]).curr;
+            self.pos[1] = lims[1].drive(signals[1]).curr;
         }
 
-        const is_moveing = ax_val[m.X] != motion.Axis.none or ax_val[m.Y] != motion.Axis.none;
+        const is_moveing = signals[m.X] != motion.Axis.none or signals[m.Y] != motion.Axis.none;
         return is_moveing;
     }
 

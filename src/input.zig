@@ -56,6 +56,8 @@ pub var ok_vis_trigger: Trigger = .{};
 pub var shader_reset_trigger: Trigger = .{};
 pub var slide_l_trig: Trigger = .{};
 pub var slide_r_trig: Trigger = .{};
+pub var zero_trig: Trigger = .{};
+
 pub var dbg_trig: Trigger = .{};
 pub var sample_tirg: Trigger = .{};
 pub var inverse_tirg: Trigger = .{};
@@ -64,19 +66,25 @@ pub var persp_switch: Trigger = .{};
 pub var exit_trig: Trigger = .{};
 pub var gamepad_trig: Trigger = .{};
 
+const KCode = sdl.keycode.Keycode;
+fn tiedToTriger(code: KCode, with: *Trigger) Tied {
+    return .{ .key = code, .trig = with };
+}
 const sdl_inputs: []const Tied = &.{
-    .{ .key = sdl.keycode.Keycode.y, .trig = &ok_vis_trigger },
-    .{ .key = sdl.keycode.Keycode.q, .trig = &shader_reset_trigger },
-    .{ .key = sdl.keycode.Keycode.v, .trig = &slide_l_trig },
-    .{ .key = sdl.keycode.Keycode.b, .trig = &slide_r_trig },
+    tiedToTriger(KCode.y, &ok_vis_trigger),
+    tiedToTriger(KCode.q, &shader_reset_trigger),
 
-    .{ .key = sdl.keycode.Keycode.one, .trig = &gamepad_trig },
-    .{ .key = sdl.keycode.Keycode.two, .trig = &dbg_trig },
-    .{ .key = sdl.keycode.Keycode.three, .trig = &time_trig },
-    .{ .key = sdl.keycode.Keycode.four, .trig = &inverse_tirg },
+    tiedToTriger(KCode.v, &slide_l_trig),
+    tiedToTriger(KCode.b, &slide_r_trig),
+    tiedToTriger(KCode.z, &zero_trig),
 
-    .{ .key = sdl.keycode.Keycode.tab, .trig = &persp_switch },
-    .{ .key = sdl.keycode.Keycode.escape, .trig = &exit_trig },
+    tiedToTriger(KCode.one, &gamepad_trig),
+    tiedToTriger(KCode.two, &dbg_trig),
+    tiedToTriger(KCode.three, &time_trig),
+    tiedToTriger(KCode.four, &inverse_tirg),
+
+    tiedToTriger(KCode.tab, &persp_switch),
+    tiedToTriger(KCode.escape, &exit_trig),
 };
 
 const module_axes = [_]*HoldAxis{
