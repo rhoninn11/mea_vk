@@ -458,6 +458,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
                 freefly.update(td, &input.glass_input);
             },
         }
+        glass.swipeUpdate(td);
 
         // orbit control
         smooth_scale.update(td, ok_slider.frac());
@@ -506,6 +507,11 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             if (input.zero_trig.fired()) {
                 std.debug.print("+++ zeroing looking glass\n", .{});
                 glass.zero();
+            }
+
+            if (input.swipe_trig.fired()) {
+                std.debug.print("+++ layer swipe starts\n", .{});
+                glass.initSwipe();
             }
         }
 

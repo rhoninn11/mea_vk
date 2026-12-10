@@ -93,6 +93,9 @@ pub const LookingGlass = struct {
     prev_idx: u8 = 255,
     trace: LayerTrace = @splat(@splat(@splat(0))),
 
+    in_swipe: bool = false,
+    in_swipe_for: f32 = 0,
+
     pub fn init2(from: *ManyLayers, g_sz: sht.GridSize, idx: u8) LookingGlass {
         _ = idx;
         return init(from, g_sz);
@@ -192,6 +195,24 @@ pub const LookingGlass = struct {
     pub fn zero(self: *LookingGlass) void {
         for (&self.sliders) |*lim| lim.boundMin();
         self.pos = @splat(0);
+    }
+
+    pub fn initSwipe(self: *LookingGlass) void {
+        self.in_swipe = true;
+        self.in_swipe_for = 0;
+        self.zero();
+    }
+    pub fn swipeUpdate(self: *LookingGlass, td: f32) void {
+        if (!self.in_swipe) return;
+
+        self.in_swipe_for += td;
+        std.debug.print("+++ in swipe motion for {d:.2} in swipe {any}\n", //
+            .{ self.in_swipe_for, self.in_swipe });
+
+        if (self.in_swipe_for > 2) {
+            self.in_swipe = false;
+            std.debug.print("+++ swipe finished\n", .{});
+        }
     }
 
     pub fn update(self: *LookingGlass, input_axes: *const input.HoldAxis, td: f32) bool {

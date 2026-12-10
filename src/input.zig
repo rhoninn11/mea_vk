@@ -20,22 +20,23 @@ const Tied = struct {
     trig: *Trigger,
 };
 
+const Keys = sdl.keycode.Keycode;
 pub fn setupControls() !void {
     glass_input = try HoldAxis.init(&.{
         &.{
-            sdl.keycode.Keycode.a, sdl.keycode.Keycode.d, //
-            sdl.keycode.Keycode.w, sdl.keycode.Keycode.s,
+            Keys.a, Keys.d, //
+            Keys.w, Keys.s,
         },
         &.{
-            sdl.keycode.Keycode.h, sdl.keycode.Keycode.l, //
-            sdl.keycode.Keycode.k, sdl.keycode.Keycode.j,
+            Keys.h, Keys.l, //
+            Keys.k, Keys.j,
         },
         &.{
-            sdl.keycode.Keycode.left, sdl.keycode.Keycode.right, //
-            sdl.keycode.Keycode.down, sdl.keycode.Keycode.up,
+            Keys.left, Keys.right, //
+            Keys.down, Keys.up,
         },
     });
-    const todo_key = sdl.keycode.Keycode.p;
+    const todo_key = Keys.p;
     plr_input = try HoldAxis.init(&.{
         &.{
             todo_key, todo_key, //
@@ -46,8 +47,8 @@ pub fn setupControls() !void {
     pan_input = try HoldAxis.init(&.{
         // TODO: mouse hold for dragging
         &.{
-            sdl.keycode.Keycode.space, todo_key,
-            sdl.keycode.Keycode.y,     todo_key,
+            Keys.space, todo_key,
+            Keys.y,     todo_key,
         },
     });
 }
@@ -57,6 +58,7 @@ pub var shader_reset_trigger: Trigger = .{};
 pub var slide_l_trig: Trigger = .{};
 pub var slide_r_trig: Trigger = .{};
 pub var zero_trig: Trigger = .{};
+pub var swipe_trig: Trigger = .{};
 
 pub var dbg_trig: Trigger = .{};
 pub var sample_tirg: Trigger = .{};
@@ -77,6 +79,7 @@ const sdl_inputs: []const Tied = &.{
     tiedToTriger(KCode.v, &slide_l_trig),
     tiedToTriger(KCode.b, &slide_r_trig),
     tiedToTriger(KCode.z, &zero_trig),
+    tiedToTriger(KCode.x, &swipe_trig),
 
     tiedToTriger(KCode.one, &gamepad_trig),
     tiedToTriger(KCode.two, &dbg_trig),
