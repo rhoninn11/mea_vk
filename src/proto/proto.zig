@@ -22,16 +22,10 @@ pub const uHdr = extern union {
 inline fn imgType(_img: meagen.Image) meagen.ImgType {
     return _img.info.?.img_type;
 }
-inline fn imgAsVi2(_img: *const meagen.Image) [2]u32 {
-    const info = _img.info.?;
-    return .{
-        info.width,
-        info.height,
-    };
-}
 
 const synth = @import("synth.zig");
 const dual = @import("dual.zig");
+const traces = @import("traces.zig");
 
 pub const cases = dual.cases;
 const DualDataImage = dual.DualImageData;
@@ -77,9 +71,6 @@ pub const GlassPan = struct {
     }
 };
 
-const MaxTraceLen = 4096;
-const LayerTrace = [8][MaxTraceLen][2]u16;
-
 pub const LookingGlass = struct {
     pos: m.i32vec2,
     sliders: [2]utils.Slider,
@@ -91,10 +82,8 @@ pub const LookingGlass = struct {
     inverse: bool = false,
     layers: *const ManyLayers,
     prev_idx: u8 = 255,
-    trace: LayerTrace = @splat(@splat(@splat(0))),
-
-    in_swipe: bool = false,
-    in_swipe_for: f32 = 0,
+    trace: traces.Layers = @splat(@splat(@splat(0))),
+    swiper: traces.Swiper = .{},
 
     pub fn init2(from: *ManyLayers, g_sz: sht.GridSize, idx: u8) LookingGlass {
         _ = idx;
@@ -133,54 +122,13 @@ pub const LookingGlass = struct {
         self.scan_raw = &selected.raw_data;
         self.scan_lyr = &selected.layer_data;
 
-        const target = self.scan_lyr;
-        self.traceGrab(target, false);
-        // self.tracePrintCheck(target);
+        const verbose: bool = false;
+        const shape = traces.imgAsVi2(self.scan_lyr);
+        self.trace = traces.grabFrom(self.scan_lyr, verbose);
+        if (verbose) traces.printLayers(&self.trace, shape);
+        std.debug.print("+++ Scan shape: {any}\n", .{shape});
+
         return true;
-    }
-
-    fn traceGrab(self: *LookingGlass, target: *const meagen.Image, vebose: bool) void {
-        const shape = imgAsVi2(target);
-        defer std.debug.print("+++ shape {any}\n", .{shape});
-
-        const a_samples = shape[0];
-        const b_samples = shape[1];
-        std.debug.assert(b_samples < MaxTraceLen);
-        const masks: []const u8 = &.{ 0x01, 0x02, 0x04, 0x08 };
-
-        for (0..masks.len) |idx_trace| {
-            var present: u32 = 0;
-            defer if (present == b_samples and vebose)
-                std.debug.print("+++ full trace for layer: {d}\n", .{idx_trace});
-
-            for (0..b_samples) |bb| { // a-scan
-                var first = true;
-                var a_spot: u8 = 0;
-                for (0..a_samples) |a| {
-                    const mask = masks[idx_trace];
-                    const at = bb * a_samples + a;
-                    const val = target.pixels[at];
-                    if (val & mask == mask) {
-                        if (first) {
-                            first = false;
-                            present += 1;
-                            a_spot = @intCast(a);
-                            continue;
-                        }
-                    }
-                }
-                const coord: [2]u16 = .{ a_spot, @intCast(bb) };
-                self.trace[idx_trace][bb] = coord;
-            }
-        }
-    }
-
-    fn tracePrintCheck(self: *const LookingGlass, target: *const meagen.Image) void {
-        const shape = imgAsVi2(target);
-        for (0..shape[1]) |b| {
-            const cord = self.trace[0][b];
-            std.debug.print("+++  {d} - {d}\n", .{ cord[1], cord[0] });
-        }
     }
 
     inline fn limX(self: *const @This(), _img: *const meagen.Image) i32 {
@@ -196,23 +144,9 @@ pub const LookingGlass = struct {
         for (&self.sliders) |*lim| lim.boundMin();
         self.pos = @splat(0);
     }
-
-    pub fn initSwipe(self: *LookingGlass) void {
-        self.in_swipe = true;
-        self.in_swipe_for = 0;
+    pub fn swipeStart(self: *LookingGlass) void {
+        self.swiper.begin();
         self.zero();
-    }
-    pub fn swipeUpdate(self: *LookingGlass, td: f32) void {
-        if (!self.in_swipe) return;
-
-        self.in_swipe_for += td;
-        std.debug.print("+++ in swipe motion for {d:.2} in swipe {any}\n", //
-            .{ self.in_swipe_for, self.in_swipe });
-
-        if (self.in_swipe_for > 2) {
-            self.in_swipe = false;
-            std.debug.print("+++ swipe finished\n", .{});
-        }
     }
 
     pub fn update(self: *LookingGlass, input_axes: *const input.HoldAxis, td: f32) bool {
@@ -335,6 +269,33 @@ pub const LookingGlass = struct {
         @memcpy(instances, scratchpad);
     }
 
+    const colors: []const [4]u8 = &.{
+        .{ 255, 0, 0, 255 },
+        .{ 0, 255, 0, 255 },
+        .{ 0, 0, 255, 255 },
+        .{ 255, 128, 0, 255 },
+        .{ 255, 0, 128, 255 },
+        .{ 255, 128, 128, 255 },
+        .{ 128, 255, 0, 255 },
+        .{ 0, 255, 128, 255 },
+    };
+    const discard: []const u8 = &.{ 0, 0, 0, 0 };
+
+    pub fn selectLayerColor(layer_val: u8) m.vec4 {
+        var layer_color: [4]u8 = .{ 0, 0, 0, 255 };
+        for (0.., colors) |jj, color| {
+            const shift: u3 = @as(u3, @intCast(jj));
+            const mask: u8 = @as(u8, 1) << shift;
+            if (layer_val & mask == mask) {
+                layer_color = color;
+            }
+        }
+
+        var outty: m.vec4 = undefined;
+        inline for (0.., layer_color) |i, v| outty[i] = m.floaty(v) / 255;
+        return layer_color;
+    }
+
     pub fn bakePeaks( // bakes peek representation into instance data
         self: *LookingGlass,
         instances: [*]sht.PerInstance,
@@ -394,88 +355,7 @@ pub const LookingGlass = struct {
         }
     };
 
-    const colors: []const [4]u8 = &.{
-        .{ 255, 0, 0, 255 },
-        .{ 0, 255, 0, 255 },
-        .{ 0, 0, 255, 255 },
-        .{ 255, 128, 0, 255 },
-        .{ 255, 0, 128, 255 },
-        .{ 255, 128, 128, 255 },
-        .{ 128, 255, 0, 255 },
-        .{ 0, 255, 128, 255 },
-    };
-    const discard: []const u8 = &.{ 0, 0, 0, 0 };
-
-    pub fn selectLayerColor(layer_val: u8) m.vec4 {
-        var layer_color: [4]u8 = .{ 0, 0, 0, 255 };
-        for (0.., colors) |jj, color| {
-            const shift: u3 = @as(u3, @intCast(jj));
-            const mask: u8 = @as(u8, 1) << shift;
-            if (layer_val & mask == mask) {
-                layer_color = color;
-            }
-        }
-
-        var outty: m.vec4 = undefined;
-        inline for (0.., layer_color) |i, v| outty[i] = m.floaty(v) / 255;
-        return layer_color;
-    }
-
     inline fn isBitLIt(byte: u8, bit: usize) bool {
         return ((byte >> @intCast(bit)) & 1) == 1;
-    }
-
-    pub fn sampleLayers(self: *const LookingGlass, gpa: std.mem.Allocator) !LookingOk {
-        const gsz = self.img_sz;
-        const layer_num = 8;
-
-        var depths = try gpa.alloc(u16, layer_num * gsz.h);
-        defer gpa.free(depths);
-        @memset(depths, 60000);
-
-        for (0..gsz.h) |yy| {
-            for (0..gsz.w) |x| {
-                const pix_idx = yy * gsz.w + x;
-                const phase_marker = self.stdval(pix_idx);
-
-                for (0..8) |i| {
-                    const marked = isBitLIt(phase_marker, i);
-                    if (marked) {
-                        depths[yy * 8 + i] = @intCast(x);
-                    }
-                }
-            }
-        }
-
-        var sample = LookingOk{
-            .grid = gsz,
-            .size = shu.asVec2(gsz),
-            .pix = try gpa.alloc(u8, gsz.total * @sizeOf(u32)),
-        };
-        errdefer sample.deinit(sample);
-
-        const line_depth = 1;
-        for (0..gsz.h) |yy| {
-            for (0..gsz.w) |x| {
-                const pix_idx = yy * gsz.w + x;
-                const pix_mem = pix_idx * 4;
-                const write_slot = sample.pix[pix_mem .. pix_mem + 4];
-
-                var blanc = true;
-                for (0..layer_num) |i| {
-                    const depth_at = yy * layer_num + i;
-                    const depth = depths[depth_at];
-                    inline for (0..line_depth) |margin| {
-                        if (depth + margin == x) {
-                            @memmove(write_slot, colors[i][0..]);
-                            blanc = false;
-                        }
-                    }
-                }
-                if (blanc) @memmove(write_slot, discard);
-            }
-        }
-
-        return sample;
     }
 };

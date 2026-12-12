@@ -458,7 +458,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
                 freefly.update(td, &input.glass_input);
             },
         }
-        glass.swipeUpdate(td);
+        glass.swiper.update(td);
 
         // orbit control
         smooth_scale.update(td, ok_slider.frac());
@@ -511,7 +511,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
 
             if (input.swipe_trig.fired()) {
                 std.debug.print("+++ layer swipe starts\n", .{});
-                glass.initSwipe();
+                glass.swiper.begin();
             }
         }
 
@@ -635,7 +635,11 @@ pub fn theDeepest(access: host.EasyAcces) !void {
             },
         };
     }
-    std.debug.print("Exitting\n", .{});
+    const nothing_to_save = true;
+    if (window.shoudClose() and nothing_to_save) {
+        std.debug.print("+++ Fast exit, no cleanups:D\n", .{});
+        std.process.exit(0);
+    }
     try swapchain.waitForAllFences();
     try gc.dev_api.deviceWaitIdle();
 }
