@@ -72,6 +72,7 @@ pub const GlassPan = struct {
 };
 
 pub const LookingGlass = struct {
+    const Self = @This();
     pos: m.i32vec2,
     sliders: [2]utils.Slider,
     win_sz: sht.GridSize,
@@ -85,33 +86,9 @@ pub const LookingGlass = struct {
     trace: traces.Layers = @splat(@splat(@splat(0))),
     swiper: traces.Swiper = .{},
 
-    pub fn init2(from: *ManyLayers, g_sz: sht.GridSize, idx: u8) LookingGlass {
+    pub fn initFromMany(from: *ManyLayers, g_sz: sht.GridSize, idx: u8) LookingGlass {
         _ = idx;
-        return init(from, g_sz);
-    }
-
-    pub fn init(xd: *ManyLayers, g_sz: sht.GridSize) LookingGlass {
-        const from = &xd.layers[0];
-
-        std.debug.assert(from.raw_data.info.?.img_type == meagen.ImgType.HDR);
-        std.debug.assert(from.layer_data.info.?.img_type == meagen.ImgType.MONO);
-
-        const src = &from.raw_data.info.?;
-
-        var self = LookingGlass{
-            .pos = .{ 0, 0 },
-            .win_sz = g_sz,
-            .scan_raw = &from.raw_data,
-            .scan_lyr = &from.layer_data,
-            .img_sz = sht.shu.xyGrid(@intCast(src.width), @intCast(src.height)),
-            .sliders = undefined,
-            .layers = xd,
-        };
-
-        self.sliders[m.X] = .init(0, m.u16cast(self.limX(self.scan_raw)));
-        self.sliders[m.Y] = .init(0, m.u16cast(self.limY(self.scan_raw)));
-
-        return self;
+        return from.LetsLook(g_sz);
     }
 
     pub fn selectionRefresh(self: *LookingGlass, idx: u8) bool {
@@ -123,7 +100,7 @@ pub const LookingGlass = struct {
         self.scan_lyr = &selected.layer_data;
 
         const verbose: bool = false;
-        const shape = traces.imgAsVi2(self.scan_lyr);
+        const shape = traces.imgShape(self.scan_lyr);
         self.trace = traces.grabFrom(self.scan_lyr, verbose);
         if (verbose) traces.printLayers(&self.trace, shape);
         std.debug.print("+++ Scan shape: {any}\n", .{shape});
@@ -131,11 +108,11 @@ pub const LookingGlass = struct {
         return true;
     }
 
-    inline fn limX(self: *const @This(), _img: *const meagen.Image) i32 {
+    pub inline fn limX(self: *const @This(), _img: *const meagen.Image) i32 {
         const src_size = _img.info.?;
         return @as(i32, @intCast(src_size.width)) - @as(i32, @intCast(self.win_sz.w)) - 1;
     }
-    inline fn limY(self: *const @This(), _img: *const meagen.Image) i32 {
+    pub inline fn limY(self: *const @This(), _img: *const meagen.Image) i32 {
         const src_size = _img.info.?;
         return @as(i32, @intCast(src_size.height)) - @as(i32, @intCast(self.win_sz.h)) - 1;
     }
@@ -147,6 +124,16 @@ pub const LookingGlass = struct {
     pub fn swipeStart(self: *LookingGlass) void {
         self.swiper.begin();
         self.zero();
+    }
+    pub fn swiperUpdate(self: *Self, td: f32) void {
+        const lim = self.img_sz.h;
+        const state = self.swiper.update(td, lim);
+
+        if (state.moved) {
+            const pos = self.trace[0][state.pos];
+            self.pos = .{ pos[0], pos[1] };
+            std.debug.print("+++ moved to {any}\n", .{self.pos});
+        }
     }
 
     pub fn update(self: *LookingGlass, input_axes: *const input.HoldAxis, td: f32) bool {

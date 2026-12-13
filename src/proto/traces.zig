@@ -5,7 +5,7 @@ pub const MaxTraceLen = 4096;
 pub const Layers = [8][MaxTraceLen][2]u16;
 pub const Empty: Layers = @splat(@splat(@splat(0)));
 
-pub inline fn imgAsVi2(_img: *const meagen.Image) [2]u32 {
+pub inline fn imgShape(_img: *const meagen.Image) [2]u32 {
     const info = _img.info.?;
     return .{
         info.width,
@@ -14,7 +14,7 @@ pub inline fn imgAsVi2(_img: *const meagen.Image) [2]u32 {
 }
 
 pub fn grabFrom(target: *const meagen.Image, verbose: bool) Layers {
-    const shape = imgAsVi2(target);
+    const shape = imgShape(target);
     const a_samples = shape[0];
     const b_samples = shape[1];
     std.debug.assert(b_samples < MaxTraceLen);
@@ -62,29 +62,35 @@ pub const Swiper = struct {
     const UnitsPerS: f32 = 90;
     const UnitTime: f32 = 1 / UnitsPerS;
     in_swipe: bool = false,
-    in_swipe_for: f32 = 0,
     since_last: f32 = 0,
     pos: u16 = 0,
 
+    const State = struct {
+        pos: u16 = 0,
+        moved: bool = false,
+    };
+
     pub fn begin(self: *Self) void {
         self.in_swipe = true;
-        self.in_swipe_for = 0;
+        self.since_last = 0;
     }
-    pub fn update(self: *Self, td: f32) void {
-        if (!self.in_swipe) return;
+    pub fn update(self: *Self, td: f32, limit: u16) State {
+        if (!self.in_swipe) return .{};
 
         self.since_last += td;
-        var moved = false;
-        while (self.since_last > UnitsPerS) {
-            moved = true;
-            self.since_last -= UnitsPerS;
+        var state: State = .{};
+        while (self.since_last > UnitTime) {
+            state.moved = true;
+            self.since_last -= UnitTime;
             self.pos += 1;
         }
 
-        if (moved)
-            std.debug.print("+++ Swipe position {d}\n", .{self.pos});
-
-        if (self.pos > 1600)
+        if (self.pos >= limit - 1) {
             self.in_swipe = false;
+            state.pos = 0;
+            return state;
+        }
+        state.pos = self.pos;
+        return state;
     }
 };

@@ -93,7 +93,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
     const grid = types_s.GridSize.g64;
     // var glass = proto.LookingGlass.init(&many.layers[0], grid);
     std.debug.print("+++ are we here\n", .{});
-    var glass = proto.LookingGlass.init2(&manyBsl, grid, 0);
+    var glass = proto.LookingGlass.initFromMany(&manyBsl, grid, 0);
 
     var navig = glass.getNavig();
     const gpa = access.gpa;
@@ -458,7 +458,7 @@ pub fn theDeepest(access: host.EasyAcces) !void {
                 freefly.update(td, &input.glass_input);
             },
         }
-        glass.swiper.update(td);
+        glass.swiperUpdate(td);
 
         // orbit control
         smooth_scale.update(td, ok_slider.frac());

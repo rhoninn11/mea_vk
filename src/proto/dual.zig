@@ -156,12 +156,21 @@ pub const cases = error{
     justRestart,
 };
 
+const proto = @import("proto.zig");
 pub const ManyLayers = struct {
     pub const TEST_LIMIT: u8 = 16;
     layers: []DualImageData,
     ziped: files.ZippedFiles,
     current: u8,
     count: u8,
+
+    pub fn deinit(self: *ManyLayers, gpa: std.mem.Allocator) void {
+        for (self.layers) |*layer| {
+            layer.deinit(gpa);
+        }
+        gpa.free(self.layers);
+        self.ziped.deinit(gpa);
+    }
 
     fn init(io: std.Io, gpa: std.mem.Allocator, ziped: files.ZippedFiles) !ManyLayers {
         const n = @min(ziped.file_sets.len, TEST_LIMIT);
@@ -184,11 +193,27 @@ pub const ManyLayers = struct {
         };
     }
 
-    pub fn deinit(self: *ManyLayers, gpa: std.mem.Allocator) void {
-        for (self.layers) |*layer| {
-            layer.deinit(gpa);
-        }
-        gpa.free(self.layers);
-        self.ziped.deinit(gpa);
+    pub fn LetsLook(xd: *ManyLayers, area_sz: sht.GridSize) proto.LookingGlass {
+        const from = &xd.layers[0];
+
+        std.debug.assert(from.raw_data.info.?.img_type == meagen.ImgType.HDR);
+        std.debug.assert(from.layer_data.info.?.img_type == meagen.ImgType.MONO);
+
+        const src = &from.raw_data.info.?;
+
+        var glass = proto.LookingGlass{
+            .pos = .{ 0, 0 },
+            .win_sz = area_sz,
+            .scan_raw = &from.raw_data,
+            .scan_lyr = &from.layer_data,
+            .img_sz = sht.shu.xyGrid(@intCast(src.width), @intCast(src.height)),
+            .sliders = undefined,
+            .layers = xd,
+        };
+
+        glass.sliders[m.X] = .init(0, m.u16cast(glass.limX(glass.scan_raw)));
+        glass.sliders[m.Y] = .init(0, m.u16cast(glass.limY(glass.scan_raw)));
+
+        return glass;
     }
 };
