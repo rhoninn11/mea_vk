@@ -50,6 +50,10 @@ pub const GridSize = struct {
         return .{ .w = side, .h = side, .total = @as(u32, side) * @as(u32, side) };
     }
 
+    pub inline fn asVec(self: GridSize) m.uvec2 {
+        return .{ self.w, self.h };
+    }
+
     pub const default: GridSize = g(32);
     pub const g64: GridSize = g(64);
     pub const g128: GridSize = g(128);

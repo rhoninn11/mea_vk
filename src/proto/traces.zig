@@ -71,8 +71,11 @@ pub const Swiper = struct {
     };
 
     pub fn begin(self: *Self) void {
+        if (self.in_swipe) return;
+
         self.in_swipe = true;
         self.since_last = 0;
+        self.pos = 0;
     }
     pub fn update(self: *Self, td: f32, limit: u16) State {
         if (!self.in_swipe) return .{};
@@ -86,6 +89,7 @@ pub const Swiper = struct {
         }
 
         if (self.pos >= limit - 1) {
+            std.debug.print("+++ swipe finished\n", .{});
             self.in_swipe = false;
             state.pos = 0;
             return state;

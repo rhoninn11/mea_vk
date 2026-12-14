@@ -126,12 +126,15 @@ pub const LookingGlass = struct {
         self.zero();
     }
     pub fn swiperUpdate(self: *Self, td: f32) void {
-        const lim = self.img_sz.h;
-        const state = self.swiper.update(td, lim);
+        const lim = self.img_sz.asVec();
+        const win = self.win_sz.asVec();
+        const state = self.swiper.update(td, lim[1]);
 
         if (state.moved) {
-            const pos = self.trace[0][state.pos];
-            self.pos = .{ pos[0], pos[1] };
+            const mem_lim = lim - self.win_sz.asVec() - m.uvec2{ 1, 1 };
+            const pos = self.trace[0][state.pos] -| (win / m.uvec2{ 2, 2 });
+            self.pos[0] = @min(pos[0], mem_lim[0]);
+            self.pos[1] = @min(pos[1], mem_lim[1]);
             std.debug.print("+++ moved to {any}\n", .{self.pos});
         }
     }
@@ -200,9 +203,9 @@ pub const LookingGlass = struct {
         return self.scan_lyr.pixels[lo_idx];
     }
 
-    pub fn scanValNorm(self: *LookingGlass, i: usize) f32 {
+    pub fn scanValNorm(self: *LookingGlass, win_pix_idx: usize) f32 {
         const U16max: f32 = 1 << 16;
-        const uval = self.hdrVal(self.lookingIdx(i));
+        const uval = self.hdrVal(self.lookingIdx(win_pix_idx));
         const fval = @as(f32, @floatFromInt(uval));
         const norm = fval / U16max;
 
